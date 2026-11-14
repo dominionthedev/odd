@@ -90,6 +90,17 @@ enum Commands {
         #[arg(long = "ns")]
         namespace: Option<String>,
     },
+    /// Keep only the named top-level entries of a tree, as a new object.
+    Project {
+        source: String,
+        /// Entries to keep. Comma-separated and/or repeated.
+        #[arg(long, value_delimiter = ',', required = true)]
+        include: Vec<String>,
+        #[arg(long = "as")]
+        as_name: String,
+        #[arg(long = "ns")]
+        namespace: Option<String>,
+    },
     /// Remove an entry from a composed object, producing a new one.
     Ungraft {
         composed_name: String,
@@ -138,6 +149,12 @@ fn main() -> Result<()> {
             as_name,
             namespace,
         } => commands::splice::run(source, entry_path, as_name, namespace),
+        Commands::Project {
+            source,
+            include,
+            as_name,
+            namespace,
+        } => commands::project::run(source, include, as_name, namespace),
         Commands::Ungraft {
             composed_name,
             entry,

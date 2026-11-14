@@ -1,6 +1,7 @@
 pub mod derive;
 pub mod graft;
 pub mod init;
+pub mod project;
 pub mod remember;
 pub mod resurrect;
 pub mod show;
