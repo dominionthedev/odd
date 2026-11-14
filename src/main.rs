@@ -63,6 +63,23 @@ enum Commands {
         #[arg(long = "ns")]
         namespace: Option<String>,
     },
+    /// Edit a tree's shape as data, producing a new composed object.
+    Derive {
+        source: String,
+        #[arg(long = "as")]
+        as_name: String,
+        /// Remove an entry. Repeatable.
+        #[arg(long = "drop")]
+        drops: Vec<String>,
+        /// Rename an entry, as old=new. Repeatable.
+        #[arg(long = "rename")]
+        renames: Vec<String>,
+        /// Point an existing entry at a different source, as entry=source. Repeatable.
+        #[arg(long = "replace")]
+        replaces: Vec<String>,
+        #[arg(long = "ns")]
+        namespace: Option<String>,
+    },
     /// Remove an entry from a composed object, producing a new one.
     Ungraft {
         composed_name: String,
@@ -97,6 +114,14 @@ fn main() -> Result<()> {
             into,
             namespace,
         } => commands::graft::run(target_name, entries, into, namespace),
+        Commands::Derive {
+            source,
+            as_name,
+            drops,
+            renames,
+            replaces,
+            namespace,
+        } => commands::derive::run(source, as_name, drops, renames, replaces, namespace),
         Commands::Ungraft {
             composed_name,
             entry,

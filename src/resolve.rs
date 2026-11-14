@@ -1,6 +1,7 @@
-use anyhow::{bail, Result};
+use anyhow::{anyhow, bail, Result};
+use std::collections::BTreeMap;
 
-use crate::model::ObjectId;
+use crate::model::{ContentRef, ObjectId};
 use crate::storage::{Binding, Db};
 
 /// The one place a target string turns into an object id. Exact-length
@@ -16,5 +17,18 @@ pub fn resolve(db: &Db, namespace_id: &str, target: &str) -> Result<(ObjectId, O
         Ok((id, Some(binding)))
     } else {
         bail!("not remembered in namespace {namespace_id}: {target}")
+    }
+}
+
+/// Loads the entry map of a tree-shaped object — a captured Directory or
+/// a Composed one, which share content shape on purpose. `label` is what
+/// the user called it, used only for error messages.
+pub fn load_tree(db: &Db, id: &ObjectId, label: &str) -> Result<BTreeMap<String, ObjectId>> {
+    let obj = db
+        .get_object(id)?
+        .ok_or_else(|| anyhow!("object referenced but missing: {}", id.as_str()))?;
+    match obj.content {
+        ContentRef::Directory { entries } => Ok(entries),
+        ContentRef::Blob { .. } => bail!("{label} is a file, not a directory or composed object"),
     }
 }
