@@ -80,6 +80,16 @@ enum Commands {
         #[arg(long = "ns")]
         namespace: Option<String>,
     },
+    /// Pull a nested entry out of a tree as its own named object.
+    Splice {
+        source: String,
+        /// Slash-separated path to the entry inside the source.
+        entry_path: String,
+        #[arg(long = "as")]
+        as_name: String,
+        #[arg(long = "ns")]
+        namespace: Option<String>,
+    },
     /// Remove an entry from a composed object, producing a new one.
     Ungraft {
         composed_name: String,
@@ -122,6 +132,12 @@ fn main() -> Result<()> {
             replaces,
             namespace,
         } => commands::derive::run(source, as_name, drops, renames, replaces, namespace),
+        Commands::Splice {
+            source,
+            entry_path,
+            as_name,
+            namespace,
+        } => commands::splice::run(source, entry_path, as_name, namespace),
         Commands::Ungraft {
             composed_name,
             entry,
