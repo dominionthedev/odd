@@ -9,19 +9,25 @@ explorer, not a VFS, and not trying to replace Git.
 
 ## Status
 
-Early. This is the first working vertical slice, not a finished tool:
+Early. What exists today:
 
 ```
-odd init                          # bind a workspace to a store
-odd remember <path> [--as <name>] # capture a file into the store
-odd show <name|id>                # inspect a remembered object
-odd resurrect <name|id>           # materialize it back to disk
+odd init                               # bind a workspace to a store
+odd remember <path> [-r] [--as <name>] # capture a file, or a directory with -r
+odd show <name|id>                     # inspect a remembered object
+odd resurrect <name|id> [--dest <p>]   # materialize it back to disk
+
+odd graft <name> <entry>=<src>...      # compose objects without touching disk
+odd ungraft <name> <entry>             # drop an entry from a composed object
+odd derive <src> --as <name> ...       # --drop / --rename / --replace
+odd splice <src> <path> --as <name>    # pull a nested entry out as its own
+odd project <src> --include a,b ...    # keep only the named entries
 ```
 
-Directories, composition (`graft`/`derive`/`splice`/`project`), the
-operation log, and the watcher-driven commands (`haunt`/`mirror`/`shadow`)
-are designed but not yet built — see the design notes (kept outside this
-repo) for the full shape.
+Everything from `graft` down builds new objects in the store and never
+touches your files; sources are never modified. The operation log, the
+watcher-driven commands (`haunt`/`mirror`/`shadow`), `fossil`, `snapshot`
+and `diff` are designed but not yet built.
 
 ## Building
 

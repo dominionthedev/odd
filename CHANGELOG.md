@@ -14,7 +14,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `show` — inspect a remembered object by name or by exact object id.
 - `resurrect` — materialize a remembered object back to disk, defaulting
   the destination to the binding's own original path.
-- Content-addressed `Object` model (`File`, `Directory` kinds) with
+- `remember -r` / `resurrect` for directories: every nested file and
+  subdirectory is also bound under `<name>/<child>`, so any of them can be
+  shown or resurrected on its own.
+- `graft` — compose existing objects into a new `Composed` object without
+  touching disk; `--into` builds a new object from an existing composed one
+  rather than mutating it.
+- `ungraft` — remove an entry from a composed object (new object, same rule).
+- `derive` — edit a tree's shape with `--drop`, `--rename`, `--replace`.
+- `splice` — bind a nested entry of a tree to a name of its own.
+- `project` — keep only the named top-level entries of a tree.
+- Content-addressed `Object` model (`File`, `Directory`, `Composed` kinds) with
   structural-id tests covering dedup, non-collision, and directory
   entry-order independence.
 - CI: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`,
