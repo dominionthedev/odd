@@ -53,7 +53,12 @@ impl Store {
     /// Default id, when the caller didn't ask for a specific name: a slug
     /// of `hint` (typically the workspace directory name) rather than a
     /// raw UUID — a readable default costs nothing.
+    ///
+    /// Only an explicit id attaches to an existing store. Two unrelated
+    /// projects can easily share a directory name, and sharing a store by
+    /// accident lets each overwrite the other's bindings.
     pub fn create(id: Option<String>, hint: &str) -> Result<Self> {
+        let explicit = id.is_some();
         let id = id.unwrap_or_else(|| {
             let slug = slugify(hint);
             if slug.is_empty() {
@@ -64,6 +69,12 @@ impl Store {
         });
         let path = Self::path_for_id(&id)?;
         if path.is_dir() {
+            if !explicit {
+                bail!(
+                    "a store named '{id}' already exists; pass --store {id} to attach \
+                     this workspace to it, or --store <other-name> for a new one"
+                );
+            }
             return Self::open(&id);
         }
         fs::create_dir_all(path.join("objects")).context("create store objects/")?;

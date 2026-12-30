@@ -23,6 +23,8 @@ struct Cli {
 enum Commands {
     /// Create a workspace here, bound to a store.
     Init {
+        /// Store to create, or attach to if it exists. Defaults to a new
+        /// store named after this directory.
         #[arg(long)]
         store: Option<String>,
     },
