@@ -154,6 +154,11 @@ fn remember_dir(
         let file_type = entry
             .file_type()
             .with_context(|| format!("stat {}", child_path.display()))?;
+        // The locator is Odd's own state. Captured, it would come back on
+        // `resurrect` and could rebind a workspace to another store.
+        if file_type.is_dir() && entry.file_name() == ".odd" {
+            continue;
+        }
         let child_obj = if file_type.is_dir() {
             remember_dir(db, blobs, namespace_id, &child_name, &child_path)?
         } else if file_type.is_file() {

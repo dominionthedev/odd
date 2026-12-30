@@ -19,3 +19,13 @@ fn symlinks_inside_a_tree_are_skipped_not_followed() {
 
     assert_eq!(env.entry_names("app"), ["real.txt"]);
 }
+
+#[test]
+fn the_workspace_locator_is_never_captured() {
+    let env = Env::new();
+    env.write("f.txt", b"hi");
+
+    env.ok(&["remember", "-r", ".", "--as", "all"]);
+
+    assert_eq!(env.entry_names("all"), ["f.txt"]);
+}
