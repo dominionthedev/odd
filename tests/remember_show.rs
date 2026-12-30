@@ -1,3 +1,5 @@
+mod common;
+
 use std::fs;
 use std::process::Command;
 
@@ -86,4 +88,17 @@ fn show_rejects_a_name_that_was_never_remembered() {
         stderr.contains("not remembered"),
         "expected a clear 'not remembered' error, got: {stderr}"
     );
+}
+
+#[test]
+fn remembering_the_same_content_again_leaves_the_object_untouched() {
+    let env = common::Env::new();
+    env.write("a.txt", b"same");
+    env.write("b.txt", b"same");
+    env.ok(&["remember", "a.txt"]);
+    let before = env.ok(&["show", "a.txt"]);
+
+    env.ok(&["remember", "b.txt"]);
+
+    assert_eq!(env.ok(&["show", "a.txt"]), before);
 }
