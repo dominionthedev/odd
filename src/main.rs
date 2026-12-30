@@ -9,10 +9,6 @@ use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 
 /// Odd — a weird way to deal with the filesystem.
-///
-/// This binary intentionally exposes only the first vertical slice:
-/// init, remember, show, resurrect. Everything else in the design notes
-/// gets added once this slice is solid, one command at a time.
 #[derive(Parser)]
 #[command(name = "odd", version, about)]
 struct Cli {

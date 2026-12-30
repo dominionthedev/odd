@@ -29,3 +29,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   entry-order independence.
 - CI: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`,
   `cargo test` on every push.
+
+### Changed
+- `init` refuses to join an existing store it only matched by directory
+  name; pass `--store <name>` to attach on purpose.
+
+### Fixed
+- `remember` records absolute original paths, so `resurrect` works from any
+  directory. Bindings made earlier keep the relative path they were given;
+  remember those files again to update them.
+- `remember -r` skips symlinks instead of following them, leaves `.odd` out,
+  and refuses names that are not valid UTF-8 instead of merging them.
+- `resurrect` restores the recorded file mode.
+- Storing content that already exists no longer resets its created time.
+- Store names, tree entry names and binding names that would escape their
+  directory or could never be looked up are refused.
