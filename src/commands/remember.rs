@@ -150,9 +150,13 @@ fn remember_dir(
         let file_name = entry.file_name().to_string_lossy().to_string();
         let child_name = format!("{name}/{file_name}");
 
-        let child_obj = if child_path.is_dir() {
+        // `file_type` doesn't follow links, unlike `Path::is_dir`/`is_file`.
+        let file_type = entry
+            .file_type()
+            .with_context(|| format!("stat {}", child_path.display()))?;
+        let child_obj = if file_type.is_dir() {
             remember_dir(db, blobs, namespace_id, &child_name, &child_path)?
-        } else if child_path.is_file() {
+        } else if file_type.is_file() {
             remember_file(db, blobs, namespace_id, &child_name, &child_path)?
         } else {
             // Symlinks and other special files are out of scope for this
