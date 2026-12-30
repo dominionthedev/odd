@@ -1,5 +1,6 @@
 mod commands;
 mod model;
+mod names;
 mod resolve;
 mod storage;
 
@@ -8,10 +9,6 @@ use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 
 /// Odd — a weird way to deal with the filesystem.
-///
-/// This binary intentionally exposes only the first vertical slice:
-/// init, remember, show, resurrect. Everything else in the design notes
-/// gets added once this slice is solid, one command at a time.
 #[derive(Parser)]
 #[command(name = "odd", version, about)]
 struct Cli {
@@ -23,6 +20,8 @@ struct Cli {
 enum Commands {
     /// Create a workspace here, bound to a store.
     Init {
+        /// Store to create, or attach to if it exists. Defaults to a new
+        /// store named after this directory.
         #[arg(long)]
         store: Option<String>,
     },

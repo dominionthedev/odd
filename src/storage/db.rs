@@ -48,6 +48,8 @@ impl Db {
         Ok(Self { conn })
     }
 
+    /// Objects are immutable: storing one that already exists is a no-op,
+    /// so its `created` keeps meaning when it was first seen.
     pub fn put_object(&self, obj: &Object) -> Result<()> {
         let content = serde_json::to_string(&obj.content)?;
         let parents = serde_json::to_string(&obj.parents)?;
@@ -57,7 +59,7 @@ impl Db {
             ObjectKind::Composed => "composed",
         };
         self.conn.execute(
-            "INSERT OR REPLACE INTO objects (id, kind, content, parents, created)
+            "INSERT OR IGNORE INTO objects (id, kind, content, parents, created)
              VALUES (?1, ?2, ?3, ?4, ?5)",
             params![
                 obj.id.as_str(),

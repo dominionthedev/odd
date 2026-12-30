@@ -1,9 +1,10 @@
-use anyhow::{bail, Context, Result};
+use anyhow::{anyhow, bail, Context, Result};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::model::{Object, ObjectId};
+use crate::names::check_binding_name;
 use crate::storage::{Binding, BlobStore, Db, Workspace};
 
 const DEFAULT_NAMESPACE: &str = "manual:default";
@@ -19,28 +20,24 @@ pub fn run(
     let blobs = BlobStore::new(ws.store.objects_dir());
     let namespace_id = namespace.unwrap_or_else(|| DEFAULT_NAMESPACE.to_string());
 
-    let name = as_name.unwrap_or_else(|| {
-        path.file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_else(|| path.display().to_string())
-    });
+    if !path.is_dir() && !path.is_file() {
+        bail!("not a file or directory: {}", path.display());
+    }
+    let source = absolute(&path)?;
+    let name = match as_name {
+        Some(name) => name,
+        None => utf8(source.file_name().map_or(source.as_path(), Path::new))?.to_string(),
+    };
+    check_binding_name(&name).context("choose a name with --as")?;
 
-    if path.is_dir() {
+    if source.is_dir() {
         if !recursive {
             bail!(
                 "{} is a directory; pass -r/--recursive to remember it",
                 path.display()
             );
         }
-        let obj = remember_dir(&db, &blobs, &namespace_id, &name, &path)?;
-        println!(
-            "Remembered {} as {} ({})",
-            path.display(),
-            name,
-            obj.id.as_str()
-        );
-    } else if path.is_file() {
-        let obj = remember_file(&db, &blobs, &namespace_id, &name, &path)?;
+        let obj = remember_dir(&db, &blobs, &namespace_id, &name, &source)?;
         println!(
             "Remembered {} as {} ({})",
             path.display(),
@@ -48,10 +45,42 @@ pub fn run(
             obj.id.as_str()
         );
     } else {
-        bail!("not a file or directory: {}", path.display());
+        let obj = remember_file(&db, &blobs, &namespace_id, &name, &source)?;
+        println!(
+            "Remembered {} as {} ({})",
+            path.display(),
+            name,
+            obj.id.as_str()
+        );
     }
 
     Ok(())
+}
+
+/// A binding outlives the shell that made it, so its original path can't
+/// depend on the directory `remember` happened to run in. Only the parent
+/// is canonicalized: a symlink named explicitly keeps its own location
+/// instead of being recorded as its target's.
+fn absolute(path: &Path) -> Result<PathBuf> {
+    let resolve = |p: &Path| {
+        p.canonicalize()
+            .with_context(|| format!("resolve {}", p.display()))
+    };
+    match path.file_name() {
+        Some(name) => {
+            let parent = path.parent().filter(|p| !p.as_os_str().is_empty());
+            Ok(resolve(parent.unwrap_or(Path::new(".")))?.join(name))
+        }
+        // `.` and `..` have no name of their own until resolved.
+        None => resolve(path),
+    }
+}
+
+/// Names and paths are stored as text. A lossy conversion can map two
+/// files to one name and drop the first, so refuse rather than lose one.
+fn utf8(path: &Path) -> Result<&str> {
+    path.to_str()
+        .ok_or_else(|| anyhow!("name is not valid UTF-8: {}", path.display()))
 }
 
 fn stat_binding_fields(path: &Path) -> Result<(Option<u32>, Option<i64>)> {
@@ -92,7 +121,7 @@ fn remember_file(
         namespace_id: namespace_id.to_string(),
         name: name.to_string(),
         object_id: obj.id.clone(),
-        original_path: Some(path.display().to_string()),
+        original_path: Some(utf8(path)?.to_string()),
         mode,
         mtime,
     })?;
@@ -125,12 +154,21 @@ fn remember_dir(
     let mut entries: BTreeMap<String, ObjectId> = BTreeMap::new();
     for entry in dir_entries {
         let child_path = entry.path();
-        let file_name = entry.file_name().to_string_lossy().to_string();
+        let file_name = utf8(Path::new(&entry.file_name()))?.to_string();
         let child_name = format!("{name}/{file_name}");
 
-        let child_obj = if child_path.is_dir() {
+        // `file_type` doesn't follow links, unlike `Path::is_dir`/`is_file`.
+        let file_type = entry
+            .file_type()
+            .with_context(|| format!("stat {}", child_path.display()))?;
+        // The locator is Odd's own state. Captured, it would come back on
+        // `resurrect` and could rebind a workspace to another store.
+        if file_type.is_dir() && entry.file_name() == ".odd" {
+            continue;
+        }
+        let child_obj = if file_type.is_dir() {
             remember_dir(db, blobs, namespace_id, &child_name, &child_path)?
-        } else if child_path.is_file() {
+        } else if file_type.is_file() {
             remember_file(db, blobs, namespace_id, &child_name, &child_path)?
         } else {
             // Symlinks and other special files are out of scope for this
@@ -148,7 +186,7 @@ fn remember_dir(
         namespace_id: namespace_id.to_string(),
         name: name.to_string(),
         object_id: obj.id.clone(),
-        original_path: Some(path.display().to_string()),
+        original_path: Some(utf8(path)?.to_string()),
         mode,
         mtime,
     })?;

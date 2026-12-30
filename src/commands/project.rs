@@ -2,6 +2,7 @@ use anyhow::{anyhow, bail, Result};
 use std::collections::BTreeMap;
 
 use crate::model::Object;
+use crate::names::check_binding_name;
 use crate::resolve::{load_tree, resolve};
 use crate::storage::{Binding, Db, Workspace};
 
@@ -20,6 +21,7 @@ pub fn run(
     if include.is_empty() {
         bail!("project needs at least one --include entry");
     }
+    check_binding_name(&as_name)?;
     let ws = Workspace::find(None)?;
     let db = Db::open(&ws.store.db_path())?;
     let namespace_id = namespace.unwrap_or_else(|| DEFAULT_NAMESPACE.to_string());

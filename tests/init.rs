@@ -1,3 +1,6 @@
+mod common;
+
+use common::Env;
 use std::process::Command;
 
 /// Fails without the fix it covers: before the default-slug change, an
@@ -44,4 +47,42 @@ fn init_creates_workspace_and_readable_store_name() {
         store_dir.join("objects").is_dir(),
         "store objects/ dir missing"
     );
+}
+
+/// Two unrelated projects with the same directory name used to end up in
+/// one store, where remembering a file in one replaced the other's.
+#[test]
+fn init_attaches_to_an_existing_store_only_when_asked() {
+    let env = Env::new();
+    for dir in ["a/web", "b/web"] {
+        std::fs::create_dir_all(env.path(dir)).unwrap();
+    }
+    assert!(env.run_in("a/web", &["init"]).status.success());
+
+    let refused = env.run_in("b/web", &["init"]);
+    assert!(!refused.status.success());
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    assert!(stderr.contains("--store web"), "unhelpful error: {stderr}");
+    assert!(!env.path("b/web/.odd").exists());
+
+    let attached = env.run_in("b/web", &["init", "--store", "web"]);
+    assert!(attached.status.success());
+}
+
+/// A store id is joined onto the stores directory, so it has to stay one
+/// component, whether typed or read from a locator.
+#[test]
+fn store_names_that_leave_the_stores_directory_are_refused() {
+    let env = Env::new();
+    std::fs::create_dir(env.path("p")).unwrap();
+    let absolute = env.path("elsewhere").display().to_string();
+    for bad in ["", "..", "../escaped", "a/b", " padded ", &absolute] {
+        let out = env.run_in("p", &["init", "--store", bad]);
+        assert!(!out.status.success(), "accepted store name {bad:?}");
+        assert!(!env.path("p/.odd").exists());
+    }
+
+    env.write(".odd/store_id", b"../stores");
+    let err = env.fail(&["show", "x"]);
+    assert!(err.contains("invalid store name"), "got: {err}");
 }
