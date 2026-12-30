@@ -2,6 +2,8 @@ use anyhow::{bail, Context, Result};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::names::is_path_component;
+
 fn odd_home() -> Result<PathBuf> {
     if let Ok(p) = std::env::var("ODD_HOME") {
         return Ok(PathBuf::from(p));
@@ -36,6 +38,10 @@ pub struct Store {
 
 impl Store {
     fn path_for_id(id: &str) -> Result<PathBuf> {
+        // The locator file is read back trimmed, so padding can't survive.
+        if !is_path_component(id) || id.trim() != id {
+            bail!("invalid store name '{id}': must be a single plain directory name");
+        }
         Ok(odd_home()?.join("stores").join(id))
     }
 

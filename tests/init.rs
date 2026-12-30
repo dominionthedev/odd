@@ -68,3 +68,21 @@ fn init_attaches_to_an_existing_store_only_when_asked() {
     let attached = env.run_in("b/web", &["init", "--store", "web"]);
     assert!(attached.status.success());
 }
+
+/// A store id is joined onto the stores directory, so it has to stay one
+/// component, whether typed or read from a locator.
+#[test]
+fn store_names_that_leave_the_stores_directory_are_refused() {
+    let env = Env::new();
+    std::fs::create_dir(env.path("p")).unwrap();
+    let absolute = env.path("elsewhere").display().to_string();
+    for bad in ["", "..", "../escaped", "a/b", " padded ", &absolute] {
+        let out = env.run_in("p", &["init", "--store", bad]);
+        assert!(!out.status.success(), "accepted store name {bad:?}");
+        assert!(!env.path("p/.odd").exists());
+    }
+
+    env.write(".odd/store_id", b"../stores");
+    let err = env.fail(&["show", "x"]);
+    assert!(err.contains("invalid store name"), "got: {err}");
+}

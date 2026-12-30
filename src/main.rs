@@ -1,5 +1,6 @@
 mod commands;
 mod model;
+mod names;
 mod resolve;
 mod storage;
 
