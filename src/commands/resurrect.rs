@@ -2,6 +2,7 @@ use anyhow::{bail, Context, Result};
 use std::path::{Path, PathBuf};
 
 use crate::model::{ContentRef, Object, ObjectId};
+use crate::names::check_entry_name;
 use crate::resolve::resolve;
 use crate::storage::{BlobStore, Db, Workspace};
 
@@ -97,6 +98,9 @@ fn materialize(
             let existed = dest.exists();
             fs_create_dir_all(dest)?;
             for (entry, child_id) in entries {
+                // Checked here too: a store may hold trees built before
+                // entry names were validated.
+                check_entry_name(entry)?;
                 let child_obj = source.db.get_object(child_id)?.ok_or_else(|| {
                     anyhow::anyhow!("object referenced but missing: {}", child_id.as_str())
                 })?;

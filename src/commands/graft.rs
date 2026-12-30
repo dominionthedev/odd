@@ -2,6 +2,7 @@ use anyhow::{anyhow, bail, Result};
 use std::collections::BTreeMap;
 
 use crate::model::{ContentRef, Object, ObjectId, ObjectKind};
+use crate::names::check_entry_name;
 use crate::resolve::resolve;
 use crate::storage::{Binding, Db, Workspace};
 
@@ -50,9 +51,7 @@ pub fn run(
         let (entry_name, source) = raw
             .split_once('=')
             .ok_or_else(|| anyhow!("expected entry=source, got: {raw}"))?;
-        if entry_name.is_empty() {
-            bail!("empty entry name in: {raw}");
-        }
+        check_entry_name(entry_name)?;
         let (source_id, _) = resolve(&db, &namespace_id, source)?;
         result_entries.insert(entry_name.to_string(), source_id);
     }

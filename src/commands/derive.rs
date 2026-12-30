@@ -1,6 +1,7 @@
 use anyhow::{anyhow, bail, Result};
 
 use crate::model::Object;
+use crate::names::check_entry_name;
 use crate::resolve::{load_tree, resolve};
 use crate::storage::{Binding, Db, Workspace};
 
@@ -42,9 +43,7 @@ pub fn run(
         let (old, new) = raw
             .split_once('=')
             .ok_or_else(|| anyhow!("expected old=new, got: {raw}"))?;
-        if new.is_empty() {
-            bail!("empty new name in: {raw}");
-        }
+        check_entry_name(new)?;
         let id = entries
             .remove(old)
             .ok_or_else(|| anyhow!("no such entry '{old}' in {source}"))?;
