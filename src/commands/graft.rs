@@ -2,7 +2,7 @@ use anyhow::{anyhow, bail, Result};
 use std::collections::BTreeMap;
 
 use crate::model::{ContentRef, Object, ObjectId, ObjectKind};
-use crate::names::check_entry_name;
+use crate::names::{check_binding_name, check_entry_name};
 use crate::resolve::resolve;
 use crate::storage::{Binding, Db, Workspace};
 
@@ -22,6 +22,7 @@ pub fn run(
     if entries.is_empty() {
         bail!("graft needs at least one entry=source pair");
     }
+    check_binding_name(&target_name)?;
     let ws = Workspace::find(None)?;
     let db = Db::open(&ws.store.db_path())?;
     let namespace_id = namespace.unwrap_or_else(|| DEFAULT_NAMESPACE.to_string());

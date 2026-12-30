@@ -1,7 +1,7 @@
 use anyhow::{anyhow, bail, Result};
 
 use crate::model::Object;
-use crate::names::check_entry_name;
+use crate::names::{check_binding_name, check_entry_name};
 use crate::resolve::{load_tree, resolve};
 use crate::storage::{Binding, Db, Workspace};
 
@@ -26,6 +26,7 @@ pub fn run(
     if drops.is_empty() && renames.is_empty() && replaces.is_empty() {
         bail!("derive needs at least one of --drop, --rename, --replace");
     }
+    check_binding_name(&as_name)?;
     let ws = Workspace::find(None)?;
     let db = Db::open(&ws.store.db_path())?;
     let namespace_id = namespace.unwrap_or_else(|| DEFAULT_NAMESPACE.to_string());

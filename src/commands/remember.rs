@@ -4,6 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::model::{Object, ObjectId};
+use crate::names::check_binding_name;
 use crate::storage::{Binding, BlobStore, Db, Workspace};
 
 const DEFAULT_NAMESPACE: &str = "manual:default";
@@ -27,6 +28,7 @@ pub fn run(
         Some(name) => name,
         None => utf8(source.file_name().map_or(source.as_path(), Path::new))?.to_string(),
     };
+    check_binding_name(&name).context("choose a name with --as")?;
 
     if source.is_dir() {
         if !recursive {

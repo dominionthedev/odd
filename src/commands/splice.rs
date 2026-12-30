@@ -1,5 +1,6 @@
 use anyhow::{anyhow, bail, Result};
 
+use crate::names::check_binding_name;
 use crate::resolve::{load_tree, resolve};
 use crate::storage::{Binding, Db, Workspace};
 
@@ -20,6 +21,7 @@ pub fn run(
         bail!("invalid entry path '{entry_path}': empty segment");
     }
 
+    check_binding_name(&as_name)?;
     let ws = Workspace::find(None)?;
     let db = Db::open(&ws.store.db_path())?;
     let namespace_id = namespace.unwrap_or_else(|| DEFAULT_NAMESPACE.to_string());
