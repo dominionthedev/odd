@@ -19,28 +19,25 @@ pub fn run(
     let blobs = BlobStore::new(ws.store.objects_dir());
     let namespace_id = namespace.unwrap_or_else(|| DEFAULT_NAMESPACE.to_string());
 
+    if !path.is_dir() && !path.is_file() {
+        bail!("not a file or directory: {}", path.display());
+    }
+    let source = absolute(&path)?;
     let name = as_name.unwrap_or_else(|| {
-        path.file_name()
+        source
+            .file_name()
             .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_else(|| path.display().to_string())
+            .unwrap_or_else(|| source.display().to_string())
     });
 
-    if path.is_dir() {
+    if source.is_dir() {
         if !recursive {
             bail!(
                 "{} is a directory; pass -r/--recursive to remember it",
                 path.display()
             );
         }
-        let obj = remember_dir(&db, &blobs, &namespace_id, &name, &path)?;
-        println!(
-            "Remembered {} as {} ({})",
-            path.display(),
-            name,
-            obj.id.as_str()
-        );
-    } else if path.is_file() {
-        let obj = remember_file(&db, &blobs, &namespace_id, &name, &path)?;
+        let obj = remember_dir(&db, &blobs, &namespace_id, &name, &source)?;
         println!(
             "Remembered {} as {} ({})",
             path.display(),
@@ -48,10 +45,35 @@ pub fn run(
             obj.id.as_str()
         );
     } else {
-        bail!("not a file or directory: {}", path.display());
+        let obj = remember_file(&db, &blobs, &namespace_id, &name, &source)?;
+        println!(
+            "Remembered {} as {} ({})",
+            path.display(),
+            name,
+            obj.id.as_str()
+        );
     }
 
     Ok(())
+}
+
+/// A binding outlives the shell that made it, so its original path can't
+/// depend on the directory `remember` happened to run in. Only the parent
+/// is canonicalized: a symlink named explicitly keeps its own location
+/// instead of being recorded as its target's.
+fn absolute(path: &Path) -> Result<PathBuf> {
+    let resolve = |p: &Path| {
+        p.canonicalize()
+            .with_context(|| format!("resolve {}", p.display()))
+    };
+    match path.file_name() {
+        Some(name) => {
+            let parent = path.parent().filter(|p| !p.as_os_str().is_empty());
+            Ok(resolve(parent.unwrap_or(Path::new(".")))?.join(name))
+        }
+        // `.` and `..` have no name of their own until resolved.
+        None => resolve(path),
+    }
 }
 
 fn stat_binding_fields(path: &Path) -> Result<(Option<u32>, Option<i64>)> {

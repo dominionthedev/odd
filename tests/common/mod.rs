@@ -35,9 +35,14 @@ impl Env {
     }
 
     pub fn run(&self, args: &[&str]) -> Output {
+        self.run_in("", args)
+    }
+
+    /// Runs the command from a directory inside the project.
+    pub fn run_in(&self, rel: &str, args: &[&str]) -> Output {
         Command::new(env!("CARGO_BIN_EXE_odd"))
             .args(args)
-            .current_dir(self.project.path())
+            .current_dir(self.path(rel))
             .env("HOME", self.home.path())
             .output()
             .unwrap()
