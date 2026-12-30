@@ -1,4 +1,4 @@
-use anyhow::{bail, Context, Result};
+use anyhow::{anyhow, bail, Context, Result};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -23,12 +23,10 @@ pub fn run(
         bail!("not a file or directory: {}", path.display());
     }
     let source = absolute(&path)?;
-    let name = as_name.unwrap_or_else(|| {
-        source
-            .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_else(|| source.display().to_string())
-    });
+    let name = match as_name {
+        Some(name) => name,
+        None => utf8(source.file_name().map_or(source.as_path(), Path::new))?.to_string(),
+    };
 
     if source.is_dir() {
         if !recursive {
@@ -76,6 +74,13 @@ fn absolute(path: &Path) -> Result<PathBuf> {
     }
 }
 
+/// Names and paths are stored as text. A lossy conversion can map two
+/// files to one name and drop the first, so refuse rather than lose one.
+fn utf8(path: &Path) -> Result<&str> {
+    path.to_str()
+        .ok_or_else(|| anyhow!("name is not valid UTF-8: {}", path.display()))
+}
+
 fn stat_binding_fields(path: &Path) -> Result<(Option<u32>, Option<i64>)> {
     let meta = fs::metadata(path).with_context(|| format!("stat {}", path.display()))?;
     #[cfg(unix)]
@@ -114,7 +119,7 @@ fn remember_file(
         namespace_id: namespace_id.to_string(),
         name: name.to_string(),
         object_id: obj.id.clone(),
-        original_path: Some(path.display().to_string()),
+        original_path: Some(utf8(path)?.to_string()),
         mode,
         mtime,
     })?;
@@ -147,7 +152,7 @@ fn remember_dir(
     let mut entries: BTreeMap<String, ObjectId> = BTreeMap::new();
     for entry in dir_entries {
         let child_path = entry.path();
-        let file_name = entry.file_name().to_string_lossy().to_string();
+        let file_name = utf8(Path::new(&entry.file_name()))?.to_string();
         let child_name = format!("{name}/{file_name}");
 
         // `file_type` doesn't follow links, unlike `Path::is_dir`/`is_file`.
@@ -179,7 +184,7 @@ fn remember_dir(
         namespace_id: namespace_id.to_string(),
         name: name.to_string(),
         object_id: obj.id.clone(),
-        original_path: Some(path.display().to_string()),
+        original_path: Some(utf8(path)?.to_string()),
         mode,
         mtime,
     })?;

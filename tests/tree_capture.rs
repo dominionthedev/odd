@@ -29,3 +29,18 @@ fn the_workspace_locator_is_never_captured() {
 
     assert_eq!(env.entry_names("all"), ["f.txt"]);
 }
+
+/// Linux only: macOS filesystems reject these names outright.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_non_utf8_name_is_refused_rather_than_merged_with_another() {
+    use std::{ffi::OsStr, fs, os::unix::ffi::OsStrExt};
+
+    let env = Env::new();
+    fs::create_dir(env.path("app")).unwrap();
+    fs::write(env.path("app").join(OsStr::from_bytes(b"\xfe")), b"1").unwrap();
+    fs::write(env.path("app").join(OsStr::from_bytes(b"\xff")), b"2").unwrap();
+
+    let err = env.fail(&["remember", "-r", "app"]);
+    assert!(err.contains("UTF-8"), "unhelpful error: {err}");
+}
