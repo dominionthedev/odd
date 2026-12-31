@@ -47,6 +47,7 @@ cargo test
 
 - **Structural identity only.** An object's id is derived from its content
   or structure — never from a path, an mtime, or any other filesystem fact.
+  The one exception: a tree records which of its files are executable.
 - **Path-specific metadata lives on the binding, not the object.** Two
   names that dedupe to the same content each keep their own original path,
   mode, and mtime — deduping content must never mean losing one binding's

@@ -2,7 +2,7 @@ use anyhow::{anyhow, bail, Result};
 
 use crate::model::Object;
 use crate::names::{check_binding_name, check_entry_name};
-use crate::resolve::{load_tree, resolve};
+use crate::resolve::{load_tree, resolve, resolve_entry};
 use crate::storage::{Binding, Db, Workspace};
 
 /// Edits a tree's shape as data. The source can be a captured directory
@@ -43,13 +43,13 @@ pub fn run(
             .split_once('=')
             .ok_or_else(|| anyhow!("expected old=new, got: {raw}"))?;
         check_entry_name(new)?;
-        let id = entries
+        let entry = entries
             .remove(old)
             .ok_or_else(|| anyhow!("no such entry '{old}' in {source}"))?;
         if entries.contains_key(new) {
             bail!("cannot rename '{old}' to '{new}': an entry named '{new}' already exists");
         }
-        entries.insert(new.to_string(), id);
+        entries.insert(new.to_string(), entry);
     }
 
     for raw in &replaces {
@@ -59,8 +59,8 @@ pub fn run(
         if !entries.contains_key(name) {
             bail!("no such entry '{name}' in {source}");
         }
-        let (replacement_id, _) = resolve(&db, &namespace_id, replacement)?;
-        entries.insert(name.to_string(), replacement_id);
+        let replacement = resolve_entry(&db, &namespace_id, replacement)?;
+        entries.insert(name.to_string(), replacement);
     }
 
     let obj = Object::new_composed(entries);

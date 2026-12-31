@@ -25,13 +25,15 @@ pub fn run(
     let namespace_id = ws.namespace_or(namespace)?;
 
     let (mut current_id, _) = resolve(&db, &namespace_id, &source)?;
+    let mut executable = false;
     let mut walked = source.clone();
     for segment in segments {
         let entries = load_tree(&db, &current_id, &walked)?;
-        current_id = entries
+        let entry = entries
             .get(segment)
-            .cloned()
             .ok_or_else(|| anyhow!("no such entry '{segment}' in {walked}"))?;
+        current_id = entry.id.clone();
+        executable = entry.executable;
         walked = format!("{walked}/{segment}");
     }
 
@@ -40,7 +42,8 @@ pub fn run(
         name: as_name.clone(),
         object_id: current_id.clone(),
         original_path: None,
-        mode: None,
+        // The tree only knew "executable"; this is the usual mode for that.
+        mode: executable.then_some(0o755),
         mtime: None,
     })?;
 

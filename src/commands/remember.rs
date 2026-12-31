@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::model::{Object, ObjectId};
+use crate::model::{Entry, Object};
 use crate::names::check_binding_name;
 use crate::storage::{Binding, BlobStore, Db, Workspace};
 
@@ -35,20 +35,20 @@ pub fn run(
                 path.display()
             );
         }
-        let obj = remember_dir(&db, &blobs, &namespace_id, &name, &source)?;
+        let entry = remember_dir(&db, &blobs, &namespace_id, &name, &source)?;
         println!(
             "Remembered {} as {} ({})",
             path.display(),
             name,
-            obj.id.as_str()
+            entry.id.as_str()
         );
     } else {
-        let obj = remember_file(&db, &blobs, &namespace_id, &name, &source)?;
+        let entry = remember_file(&db, &blobs, &namespace_id, &name, &source)?;
         println!(
             "Remembered {} as {} ({})",
             path.display(),
             name,
-            obj.id.as_str()
+            entry.id.as_str()
         );
     }
 
@@ -108,23 +108,27 @@ fn remember_file(
     namespace_id: &str,
     name: &str,
     path: &Path,
-) -> Result<Object> {
+) -> Result<Entry> {
     let (hash, data) = crate::storage::hash_file(path)?;
     blobs.put_bytes(&data)?;
     let obj = Object::new_file(hash);
     db.put_object(&obj)?;
 
     let (mode, mtime) = stat_binding_fields(path)?;
-    db.bind(&Binding {
+    let binding = Binding {
         namespace_id: namespace_id.to_string(),
         name: name.to_string(),
         object_id: obj.id.clone(),
         original_path: Some(utf8(path)?.to_string()),
         mode,
         mtime,
-    })?;
+    };
+    db.bind(&binding)?;
 
-    Ok(obj)
+    Ok(Entry {
+        executable: binding.is_executable(),
+        id: obj.id,
+    })
 }
 
 /// Capture a directory recursively. Each child (file or subdirectory) is
@@ -142,14 +146,14 @@ fn remember_dir(
     namespace_id: &str,
     name: &str,
     path: &Path,
-) -> Result<Object> {
+) -> Result<Entry> {
     let mut dir_entries: Vec<_> = fs::read_dir(path)
         .with_context(|| format!("read dir {}", path.display()))?
         .collect::<std::io::Result<Vec<_>>>()
         .with_context(|| format!("read dir entries {}", path.display()))?;
     dir_entries.sort_by_key(|e| e.file_name());
 
-    let mut entries: BTreeMap<String, ObjectId> = BTreeMap::new();
+    let mut entries: BTreeMap<String, Entry> = BTreeMap::new();
     for entry in dir_entries {
         let child_path = entry.path();
         let file_name = utf8(Path::new(&entry.file_name()))?.to_string();
@@ -164,7 +168,7 @@ fn remember_dir(
         if file_type.is_dir() && entry.file_name() == ".odd" {
             continue;
         }
-        let child_obj = if file_type.is_dir() {
+        let child = if file_type.is_dir() {
             remember_dir(db, blobs, namespace_id, &child_name, &child_path)?
         } else if file_type.is_file() {
             remember_file(db, blobs, namespace_id, &child_name, &child_path)?
@@ -173,21 +177,25 @@ fn remember_dir(
             // slice — skip rather than guess at semantics for them.
             continue;
         };
-        entries.insert(file_name, child_obj.id);
+        entries.insert(file_name, child);
     }
 
     let obj = Object::new_directory(entries);
     db.put_object(&obj)?;
 
     let (mode, mtime) = stat_binding_fields(path)?;
-    db.bind(&Binding {
+    let binding = Binding {
         namespace_id: namespace_id.to_string(),
         name: name.to_string(),
         object_id: obj.id.clone(),
         original_path: Some(utf8(path)?.to_string()),
         mode,
         mtime,
-    })?;
+    };
+    db.bind(&binding)?;
 
-    Ok(obj)
+    Ok(Entry {
+        executable: false,
+        id: obj.id,
+    })
 }

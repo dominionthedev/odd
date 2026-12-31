@@ -21,6 +21,12 @@ pub struct Binding {
     pub mtime: Option<i64>,
 }
 
+impl Binding {
+    pub fn is_executable(&self) -> bool {
+        self.mode.is_some_and(|mode| mode & 0o100 != 0)
+    }
+}
+
 /// Names and paths can be as sensitive as contents. Created up front
 /// because sqlite would use the umask; its journals copy this file's mode.
 fn create_private_file(path: &Path) -> Result<()> {

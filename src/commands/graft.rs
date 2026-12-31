@@ -1,9 +1,9 @@
 use anyhow::{anyhow, bail, Result};
 use std::collections::BTreeMap;
 
-use crate::model::{ContentRef, Object, ObjectId, ObjectKind};
+use crate::model::{ContentRef, Entry, Object, ObjectKind};
 use crate::names::{check_binding_name, check_entry_name};
-use crate::resolve::resolve;
+use crate::resolve::{resolve, resolve_entry};
 use crate::storage::{Binding, Db, Workspace};
 
 /// `entries` are "name=source" pairs, source resolved the same way any
@@ -25,7 +25,7 @@ pub fn run(
     let db = Db::open(&ws.store.db_path())?;
     let namespace_id = ws.namespace_or(namespace)?;
 
-    let mut result_entries: BTreeMap<String, ObjectId> = BTreeMap::new();
+    let mut result_entries: BTreeMap<String, Entry> = BTreeMap::new();
 
     if let Some(into_name) = &into {
         let (base_id, _) = resolve(&db, &namespace_id, into_name)?;
@@ -51,8 +51,8 @@ pub fn run(
             .split_once('=')
             .ok_or_else(|| anyhow!("expected entry=source, got: {raw}"))?;
         check_entry_name(entry_name)?;
-        let (source_id, _) = resolve(&db, &namespace_id, source)?;
-        result_entries.insert(entry_name.to_string(), source_id);
+        let source = resolve_entry(&db, &namespace_id, source)?;
+        result_entries.insert(entry_name.to_string(), source);
     }
 
     let obj = Object::new_composed(result_entries);

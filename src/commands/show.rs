@@ -21,8 +21,13 @@ pub fn run(target: String, namespace: Option<String>) -> Result<()> {
         ContentRef::Blob { hash } => println!("blob:    {hash}"),
         ContentRef::Directory { entries } => {
             println!("entries:");
-            for (name, id) in entries {
-                println!("  {name} -> {}", id.as_str());
+            for (name, entry) in entries {
+                let mark = if entry.executable {
+                    " (executable)"
+                } else {
+                    ""
+                };
+                println!("  {name} -> {}{mark}", entry.id.as_str());
             }
         }
     }

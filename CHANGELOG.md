@@ -24,6 +24,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `derive` — edit a tree's shape with `--drop`, `--rename`, `--replace`.
 - `splice` — bind a nested entry of a tree to a name of its own.
 - `project` — keep only the named top-level entries of a tree.
+- Trees remember which files are executable, so scripts still run after
+  `graft`, `derive`, `splice` and the rest.
 - `project:name` refers to something another project remembered.
 - Content-addressed `Object` model (`File`, `Directory`, `Composed` kinds) with
   structural-id tests covering dedup, non-collision, and directory
@@ -44,6 +46,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   remember those files again to update them.
 - `remember -r` skips symlinks instead of following them, leaves `.odd` out,
   and refuses names that are not valid UTF-8 instead of merging them.
+- `graft` and `derive --replace` refuse an object id that is not in the store.
 - The store is readable by its owner only.
 - `resurrect` restores the recorded file mode.
 - Storing content that already exists no longer resets its created time.

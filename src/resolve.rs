@@ -1,7 +1,7 @@
 use anyhow::{anyhow, bail, Result};
 use std::collections::BTreeMap;
 
-use crate::model::{ContentRef, ObjectId};
+use crate::model::{ContentRef, Entry, ObjectId, ObjectKind};
 use crate::storage::{Binding, Db};
 
 /// The one place a target string turns into an object id. Exact-length
@@ -29,10 +29,22 @@ pub fn resolve(db: &Db, namespace_id: &str, target: &str) -> Result<(ObjectId, O
     }
 }
 
+/// Resolves something about to be placed in a tree. A file named through a
+/// binding brings its executable bit along; a raw id has none to bring.
+pub fn resolve_entry(db: &Db, namespace_id: &str, target: &str) -> Result<Entry> {
+    let (id, binding) = resolve(db, namespace_id, target)?;
+    let obj = db
+        .get_object(&id)?
+        .ok_or_else(|| anyhow!("no such object: {}", id.as_str()))?;
+    // Directories have the same mode bit, but there it means "searchable".
+    let executable = obj.kind == ObjectKind::File && binding.is_some_and(|b| b.is_executable());
+    Ok(Entry { id, executable })
+}
+
 /// Loads the entry map of a tree-shaped object — a captured Directory or
 /// a Composed one, which share content shape on purpose. `label` is what
 /// the user called it, used only for error messages.
-pub fn load_tree(db: &Db, id: &ObjectId, label: &str) -> Result<BTreeMap<String, ObjectId>> {
+pub fn load_tree(db: &Db, id: &ObjectId, label: &str) -> Result<BTreeMap<String, Entry>> {
     let obj = db
         .get_object(id)?
         .ok_or_else(|| anyhow!("object referenced but missing: {}", id.as_str()))?;

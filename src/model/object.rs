@@ -44,6 +44,16 @@ pub enum ObjectKind {
     Composed,
 }
 
+/// One child of a tree. Whether a file is executable is the only thing a
+/// tree knows about it beyond its content: it decides if the tree still
+/// works once restored, and a composed tree has no binding to hold it.
+/// Always false for a child that is itself a tree.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Entry {
+    pub id: ObjectId,
+    pub executable: bool,
+}
+
 /// Directory and Composed share this shape on purpose — both are just a
 /// sorted name-to-child map. What differs is how the object came to
 /// exist (see ObjectKind::Composed), not what it contains.
@@ -51,7 +61,7 @@ pub enum ObjectKind {
 #[serde(tag = "type")]
 pub enum ContentRef {
     Blob { hash: String },
-    Directory { entries: BTreeMap<String, ObjectId> },
+    Directory { entries: BTreeMap<String, Entry> },
 }
 
 /// Content only. No original path, no mtime, no mode — those are
@@ -79,7 +89,7 @@ impl Object {
         }
     }
 
-    pub fn new_directory(entries: BTreeMap<String, ObjectId>) -> Self {
+    pub fn new_directory(entries: BTreeMap<String, Entry>) -> Self {
         let id = structural_id(ObjectKind::Directory, &entries);
         Self {
             id,
@@ -90,7 +100,7 @@ impl Object {
         }
     }
 
-    pub fn new_composed(entries: BTreeMap<String, ObjectId>) -> Self {
+    pub fn new_composed(entries: BTreeMap<String, Entry>) -> Self {
         let id = structural_id(ObjectKind::Composed, &entries);
         Self {
             id,
@@ -103,18 +113,21 @@ impl Object {
 }
 
 /// Structural identity: derived from kind + sorted child map only.
-/// Never from path, mtime, or any other filesystem fact.
-fn structural_id(kind: ObjectKind, entries: &BTreeMap<String, ObjectId>) -> ObjectId {
+/// Never from path, mtime, or any filesystem fact but the executable bit.
+fn structural_id(kind: ObjectKind, entries: &BTreeMap<String, Entry>) -> ObjectId {
     let prefix = match kind {
         ObjectKind::Directory => "directory\n",
         ObjectKind::Composed => "composed\n",
         ObjectKind::File => unreachable!("files are addressed by blob hash, not structural_id"),
     };
     let mut buf = String::from(prefix);
-    for (name, id) in entries {
+    for (name, entry) in entries {
         buf.push_str(name);
         buf.push('\0');
-        buf.push_str(id.as_str());
+        buf.push_str(entry.id.as_str());
+        if entry.executable {
+            buf.push_str("+x");
+        }
         buf.push('\n');
     }
     ObjectId(sha256_hex(buf.as_bytes()))
@@ -123,6 +136,24 @@ fn structural_id(kind: ObjectKind, entries: &BTreeMap<String, ObjectId>) -> Obje
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn plain(id: &ObjectId) -> Entry {
+        Entry {
+            id: id.clone(),
+            executable: false,
+        }
+    }
+
+    #[test]
+    fn the_executable_bit_is_part_of_a_trees_identity() {
+        let entry = plain(&ObjectId(sha256_hex(b"script")));
+        let executable = Entry {
+            executable: true,
+            ..entry.clone()
+        };
+        let tree = |e: Entry| Object::new_directory(BTreeMap::from([("run".to_string(), e)]));
+        assert_ne!(tree(entry).id, tree(executable).id);
+    }
 
     #[test]
     fn identical_file_content_dedupes() {
@@ -147,12 +178,12 @@ mod tests {
         let b_id = ObjectId(sha256_hex(b"b"));
 
         let mut entries1 = BTreeMap::new();
-        entries1.insert("a.txt".to_string(), a_id.clone());
-        entries1.insert("b.txt".to_string(), b_id.clone());
+        entries1.insert("a.txt".to_string(), plain(&a_id));
+        entries1.insert("b.txt".to_string(), plain(&b_id));
 
         let mut entries2 = BTreeMap::new();
-        entries2.insert("b.txt".to_string(), b_id);
-        entries2.insert("a.txt".to_string(), a_id);
+        entries2.insert("b.txt".to_string(), plain(&b_id));
+        entries2.insert("a.txt".to_string(), plain(&a_id));
 
         let dir1 = Object::new_directory(entries1);
         let dir2 = Object::new_directory(entries2);
@@ -178,7 +209,7 @@ mod tests {
         // worth a test documenting the assumption if this ever changes.
         let f = Object::new_file(sha256_hex(b"same-bytes"));
         let mut entries = BTreeMap::new();
-        entries.insert("x".to_string(), f.id.clone());
+        entries.insert("x".to_string(), plain(&f.id));
         let d = Object::new_directory(entries);
         assert_ne!(f.id, d.id);
     }
@@ -190,7 +221,7 @@ mod tests {
         // Directory's.
         let child = Object::new_file(sha256_hex(b"whatever"));
         let mut entries = BTreeMap::new();
-        entries.insert("x".to_string(), child.id.clone());
+        entries.insert("x".to_string(), plain(&child.id));
 
         let dir = Object::new_directory(entries.clone());
         let composed = Object::new_composed(entries);

@@ -41,7 +41,7 @@ pub fn run(
         blobs: &blobs,
         namespace_id: &namespace_id,
     };
-    materialize(&source, &obj, name.as_deref(), &dest, force)?;
+    materialize(&source, &obj, name.as_deref(), None, &dest, force)?;
 
     println!("Resurrected {} to {}", object_id.as_str(), dest.display());
     Ok(())
@@ -57,11 +57,21 @@ impl Source<'_> {
     /// The mode recorded for `name`, provided it still points at this
     /// object. A tree's children are bound as `<tree>/<child>`; those
     /// bindings can be newer than the tree, or be missing entirely for a
-    /// composed one, and then there is no recorded mode to restore.
-    fn mode(&self, name: Option<&str>, id: &ObjectId) -> Result<Option<u32>> {
+    /// composed one, and then there is no recorded mode to restore. The
+    /// tree's own executable bit, if there is a tree, overrules a binding
+    /// that disagrees with it.
+    fn mode(
+        &self,
+        name: Option<&str>,
+        id: &ObjectId,
+        executable: Option<bool>,
+    ) -> Result<Option<u32>> {
         let Some(name) = name else { return Ok(None) };
         let binding = self.db.lookup_binding(self.namespace_id, name)?;
-        Ok(binding.filter(|b| b.object_id == *id).and_then(|b| b.mode))
+        Ok(binding
+            .filter(|b| b.object_id == *id)
+            .filter(|b| executable != Some(!b.is_executable()))
+            .and_then(|b| b.mode))
     }
 }
 
@@ -74,12 +84,13 @@ fn materialize(
     source: &Source,
     obj: &Object,
     name: Option<&str>,
+    executable: Option<bool>,
     dest: &Path,
     force: bool,
 ) -> Result<()> {
-    let mode = source.mode(name, &obj.id)?;
     match &obj.content {
         ContentRef::Blob { hash } => {
+            let mode = source.mode(name, &obj.id, executable)?;
             if dest.exists() && !force {
                 bail!("destination exists: {} (use --force)", dest.display());
             }
@@ -88,9 +99,14 @@ fn materialize(
                 fs_create_dir_all(parent)?;
             }
             std::fs::write(dest, data).context("write resurrected file")?;
-            set_mode(dest, mode)?;
+            match (mode, executable) {
+                (Some(mode), _) => set_mode(dest, mode)?,
+                (None, Some(executable)) => set_executable(dest, executable)?,
+                (None, None) => {}
+            }
         }
         ContentRef::Directory { entries } => {
+            let mode = source.mode(name, &obj.id, None)?;
             if dest.exists() && !dest.is_dir() {
                 bail!(
                     "destination exists and is not a directory: {}",
@@ -99,25 +115,26 @@ fn materialize(
             }
             let existed = dest.exists();
             fs_create_dir_all(dest)?;
-            for (entry, child_id) in entries {
+            for (entry, child) in entries {
                 // Checked here too: a store may hold trees built before
                 // entry names were validated.
                 check_entry_name(entry)?;
-                let child_obj = source.db.get_object(child_id)?.ok_or_else(|| {
-                    anyhow::anyhow!("object referenced but missing: {}", child_id.as_str())
+                let child_obj = source.db.get_object(&child.id)?.ok_or_else(|| {
+                    anyhow::anyhow!("object referenced but missing: {}", child.id.as_str())
                 })?;
                 let child_name = name.map(|n| format!("{n}/{entry}"));
                 materialize(
                     source,
                     &child_obj,
                     child_name.as_deref(),
+                    Some(child.executable),
                     &dest.join(entry),
                     force,
                 )?;
             }
             // After the children, since the mode may forbid writing. A
             // directory that was already there keeps its own.
-            if !existed {
+            if let (false, Some(mode)) = (existed, mode) {
                 set_mode(dest, mode)?;
             }
         }
@@ -125,9 +142,24 @@ fn materialize(
     Ok(())
 }
 
-fn set_mode(path: &Path, mode: Option<u32>) -> Result<()> {
+/// With no full mode recorded, whoever may read the file may also run it.
+/// That keeps whatever the umask took away.
+fn set_executable(path: &Path, executable: bool) -> Result<()> {
     #[cfg(unix)]
-    if let Some(mode) = mode {
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(path)?.permissions().mode();
+        let bits = if executable { (mode & 0o444) >> 2 } else { 0 };
+        set_mode(path, mode & !0o111 | bits)?;
+    }
+    #[cfg(not(unix))]
+    let _ = (path, executable);
+    Ok(())
+}
+
+fn set_mode(path: &Path, mode: u32) -> Result<()> {
+    #[cfg(unix)]
+    {
         use std::os::unix::fs::PermissionsExt;
         // `mode` is the raw st_mode; the high bits are the file type.
         let permissions = std::fs::Permissions::from_mode(mode & 0o7777);

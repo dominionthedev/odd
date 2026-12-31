@@ -79,6 +79,7 @@ impl Env {
             .filter_map(|l| {
                 let l = l.strip_prefix("  ")?;
                 let (name, id) = l.split_once(" -> ")?;
+                let id = id.split(' ').next()?;
                 Some((name.to_string(), id.to_string()))
             })
             .collect()

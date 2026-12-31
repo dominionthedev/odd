@@ -1,3 +1,3 @@
 mod object;
 
-pub use object::{ContentRef, Object, ObjectId, ObjectKind};
+pub use object::{ContentRef, Entry, Object, ObjectId, ObjectKind};

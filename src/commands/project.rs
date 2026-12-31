@@ -29,10 +29,10 @@ pub fn run(
 
     let mut kept = BTreeMap::new();
     for name in &include {
-        let id = all
+        let entry = all
             .get(name)
             .ok_or_else(|| anyhow!("no such entry '{name}' in {source}"))?;
-        kept.insert(name.clone(), id.clone());
+        kept.insert(name.clone(), entry.clone());
     }
 
     let obj = Object::new_composed(kept);
