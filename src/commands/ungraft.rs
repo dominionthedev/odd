@@ -5,8 +5,6 @@ use crate::names::check_binding_name;
 use crate::resolve::resolve;
 use crate::storage::{Binding, Db, Workspace};
 
-const DEFAULT_NAMESPACE: &str = "manual:default";
-
 /// Removes `entry` from a composed object. Objects are immutable, so this
 /// never edits the original in place — it produces a *new* composed
 /// object without that entry. By default the result is rebound to
@@ -24,7 +22,7 @@ pub fn run(
     check_binding_name(&target_name).context("choose a name for the result with --as")?;
     let ws = Workspace::find(None)?;
     let db = Db::open(&ws.store.db_path())?;
-    let namespace_id = namespace.unwrap_or_else(|| DEFAULT_NAMESPACE.to_string());
+    let namespace_id = ws.namespace_or(namespace)?;
 
     let (base_id, _) = resolve(&db, &namespace_id, &composed_name)?;
     let base_obj = db

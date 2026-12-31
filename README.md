@@ -4,7 +4,8 @@ A weird way to deal with the filesystem.
 
 Odd is a content-addressed object store for anything you `remember` — files
 and directories — kept in a durable store outside your project, so
-deleting the project never destroys what you captured. It is not a file
+deleting the project never destroys what you captured. There is one store,
+and each project is a namespace inside it. It is not a file
 explorer, not a VFS, and not trying to replace Git.
 
 ## Status
@@ -12,7 +13,7 @@ explorer, not a VFS, and not trying to replace Git.
 Early. What exists today:
 
 ```
-odd init [--store <name>]              # new store, or attach to a named one
+odd init [--ns <name>]                 # make this directory a project
 odd remember <path> [-r] [--as <name>] # capture a file, or a directory with -r
 odd show <name|id>                     # inspect a remembered object
 odd resurrect <name|id> [--dest <p>]   # materialize it back to disk

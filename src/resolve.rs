@@ -16,7 +16,7 @@ pub fn resolve(db: &Db, namespace_id: &str, target: &str) -> Result<(ObjectId, O
         let id = binding.object_id.clone();
         Ok((id, Some(binding)))
     } else {
-        bail!("not remembered in namespace {namespace_id}: {target}")
+        bail!("not remembered in {namespace_id}: {target}")
     }
 }
 

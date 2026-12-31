@@ -6,8 +6,6 @@ use crate::names::{check_binding_name, check_entry_name};
 use crate::resolve::resolve;
 use crate::storage::{Binding, Db, Workspace};
 
-const DEFAULT_NAMESPACE: &str = "manual:default";
-
 /// `entries` are "name=source" pairs, source resolved the same way any
 /// other target is (exact-length id, or a binding in this namespace).
 /// `into` extends an existing composed object — this never mutates it;
@@ -25,7 +23,7 @@ pub fn run(
     check_binding_name(&target_name)?;
     let ws = Workspace::find(None)?;
     let db = Db::open(&ws.store.db_path())?;
-    let namespace_id = namespace.unwrap_or_else(|| DEFAULT_NAMESPACE.to_string());
+    let namespace_id = ws.namespace_or(namespace)?;
 
     let mut result_entries: BTreeMap<String, ObjectId> = BTreeMap::new();
 

@@ -40,6 +40,9 @@ impl Db {
         let conn = Connection::open(path).context("open sqlite db")?;
         conn.execute_batch(
             "
+            CREATE TABLE IF NOT EXISTS namespaces (
+                id  TEXT PRIMARY KEY
+            );
             CREATE TABLE IF NOT EXISTS objects (
                 id       TEXT PRIMARY KEY,
                 kind     TEXT NOT NULL,
@@ -60,6 +63,25 @@ impl Db {
         )
         .context("create schema")?;
         Ok(Self { conn })
+    }
+
+    /// Claims a project's name before it has any bindings of its own.
+    pub fn add_namespace(&self, id: &str) -> Result<()> {
+        self.conn.execute(
+            "INSERT OR IGNORE INTO namespaces (id) VALUES (?1)",
+            params![id],
+        )?;
+        Ok(())
+    }
+
+    /// Covers namespaces that only ever came from a `--ns` flag, too.
+    pub fn namespace_exists(&self, id: &str) -> Result<bool> {
+        Ok(self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM namespaces WHERE id = ?1)
+                 OR EXISTS (SELECT 1 FROM bindings WHERE namespace_id = ?1)",
+            params![id],
+            |row| row.get(0),
+        )?)
     }
 
     /// Objects are immutable: storing one that already exists is a no-op,

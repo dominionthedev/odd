@@ -18,12 +18,12 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Create a workspace here, bound to a store.
+    /// Make this directory a project in the store.
     Init {
-        /// Store to create, or attach to if it exists. Defaults to a new
-        /// store named after this directory.
-        #[arg(long)]
-        store: Option<String>,
+        /// Project namespace to create, or rejoin if it exists. Defaults to
+        /// a new one named after this directory.
+        #[arg(long = "ns")]
+        namespace: Option<String>,
     },
     /// Capture a file or directory into the store.
     Remember {
@@ -114,7 +114,7 @@ enum Commands {
 fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
-        Commands::Init { store } => commands::init::run(None, store),
+        Commands::Init { namespace } => commands::init::run(None, namespace),
         Commands::Remember {
             path,
             as_name,

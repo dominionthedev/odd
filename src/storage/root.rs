@@ -1,8 +1,9 @@
-use anyhow::{bail, Context, Result};
+use anyhow::{anyhow, bail, Context, Result};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::names::is_path_component;
+use crate::names::check_namespace;
+use crate::storage::Db;
 
 fn odd_home() -> Result<PathBuf> {
     if let Ok(p) = std::env::var("ODD_HOME") {
@@ -38,65 +39,22 @@ fn create_private_dir(path: &Path) -> Result<()> {
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
     builder
+        .recursive(true)
         .create(path)
         .with_context(|| format!("create {}", path.display()))
 }
 
+/// The one store every project shares. Projects are namespaces inside it,
+/// which is what lets one project use another's files.
 pub struct Store {
-    pub id: String,
-    pub path: PathBuf,
+    path: PathBuf,
 }
 
 impl Store {
-    fn path_for_id(id: &str) -> Result<PathBuf> {
-        // The locator file is read back trimmed, so padding can't survive.
-        if !is_path_component(id) || id.trim() != id {
-            bail!("invalid store name '{id}': must be a single plain directory name");
-        }
-        Ok(odd_home()?.join("stores").join(id))
-    }
-
-    pub fn open(id: &str) -> Result<Self> {
-        let path = Self::path_for_id(id)?;
-        if !path.is_dir() {
-            bail!("store not found: {id}");
-        }
-        Ok(Self {
-            id: id.to_string(),
-            path,
-        })
-    }
-
-    /// Default id, when the caller didn't ask for a specific name: a slug
-    /// of `hint` (typically the workspace directory name) rather than a
-    /// raw UUID — a readable default costs nothing.
-    ///
-    /// Only an explicit id attaches to an existing store. Two unrelated
-    /// projects can easily share a directory name, and sharing a store by
-    /// accident lets each overwrite the other's bindings.
-    pub fn create(id: Option<String>, hint: &str) -> Result<Self> {
-        let explicit = id.is_some();
-        let id = id.unwrap_or_else(|| {
-            let slug = slugify(hint);
-            if slug.is_empty() {
-                uuid::Uuid::now_v7().to_string()
-            } else {
-                slug
-            }
-        });
-        let path = Self::path_for_id(&id)?;
-        if path.is_dir() {
-            if !explicit {
-                bail!(
-                    "a store named '{id}' already exists; pass --store {id} to attach \
-                     this workspace to it, or --store <other-name> for a new one"
-                );
-            }
-            return Self::open(&id);
-        }
-        fs::create_dir_all(&path).context("create store")?;
+    fn open() -> Result<Self> {
+        let path = odd_home()?;
         create_private_dir(&path.join("objects"))?;
-        Ok(Self { id, path })
+        Ok(Self { path })
     }
 
     pub fn db_path(&self) -> PathBuf {
@@ -110,23 +68,50 @@ impl Store {
 
 pub struct Workspace {
     pub odd_dir: PathBuf,
+    /// The project's own namespace, used unless a command is given `--ns`.
+    pub namespace: String,
     pub store: Store,
 }
 
 impl Workspace {
-    pub fn init(at: &Path, store_id: Option<String>) -> Result<Self> {
+    /// Without an explicit namespace, takes a slug of the directory name,
+    /// but only if nothing uses it yet. Two unrelated projects can easily
+    /// share a directory name, and sharing a namespace by accident lets
+    /// each overwrite the other's bindings.
+    pub fn init(at: &Path, namespace: Option<String>) -> Result<Self> {
         let odd_dir = at.join(".odd");
         if odd_dir.exists() {
             bail!(".odd already exists at {}", at.display());
         }
-        let hint = at
-            .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_else(|| "workspace".to_string());
-        let store = Store::create(store_id, &hint)?;
+        let explicit = namespace.is_some();
+        let namespace = match namespace {
+            Some(namespace) => namespace,
+            None => at
+                .file_name()
+                .map(|n| slugify(&n.to_string_lossy()))
+                .filter(|slug| !slug.is_empty())
+                .ok_or_else(|| {
+                    anyhow!("can't make a namespace from this directory's name; pass --ns <name>")
+                })?,
+        };
+        check_namespace(&namespace)?;
+
+        let store = Store::open()?;
+        let db = Db::open(&store.db_path())?;
+        if !explicit && db.namespace_exists(&namespace)? {
+            bail!(
+                "a project named '{namespace}' already exists; pass --ns {namespace} if this \
+                 is the same project, or --ns <other-name> for a new one"
+            );
+        }
         fs::create_dir_all(&odd_dir).context("create .odd")?;
-        fs::write(odd_dir.join("store_id"), &store.id).context("write store_id locator")?;
-        Ok(Self { odd_dir, store })
+        fs::write(odd_dir.join("namespace"), &namespace).context("write namespace locator")?;
+        db.add_namespace(&namespace)?;
+        Ok(Self {
+            odd_dir,
+            namespace,
+            store,
+        })
     }
 
     pub fn find(start: Option<PathBuf>) -> Result<Self> {
@@ -134,19 +119,36 @@ impl Workspace {
         loop {
             let candidate = dir.join(".odd");
             if candidate.is_dir() {
-                let store_id = fs::read_to_string(candidate.join("store_id"))
-                    .context("read store_id locator")?
+                let namespace = fs::read_to_string(candidate.join("namespace"))
+                    .with_context(|| {
+                        format!(
+                            "{} has no namespace; delete it and run `odd init` again",
+                            candidate.display()
+                        )
+                    })?
                     .trim()
                     .to_string();
-                let store = Store::open(&store_id)?;
+                check_namespace(&namespace)?;
                 return Ok(Self {
                     odd_dir: candidate,
-                    store,
+                    namespace,
+                    store: Store::open()?,
                 });
             }
             if !dir.pop() {
                 bail!("not inside an odd workspace (no .odd found)");
             }
+        }
+    }
+
+    /// The namespace a command works in: `--ns` if given, else the project's.
+    pub fn namespace_or(&self, explicit: Option<String>) -> Result<String> {
+        match explicit {
+            Some(namespace) => {
+                check_namespace(&namespace)?;
+                Ok(namespace)
+            }
+            None => Ok(self.namespace.clone()),
         }
     }
 }

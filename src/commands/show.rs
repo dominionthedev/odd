@@ -4,12 +4,10 @@ use crate::model::ContentRef;
 use crate::resolve::resolve;
 use crate::storage::{Db, Workspace};
 
-const DEFAULT_NAMESPACE: &str = "manual:default";
-
 pub fn run(target: String, namespace: Option<String>) -> Result<()> {
     let ws = Workspace::find(None)?;
     let db = Db::open(&ws.store.db_path())?;
-    let namespace_id = namespace.unwrap_or_else(|| DEFAULT_NAMESPACE.to_string());
+    let namespace_id = ws.namespace_or(namespace)?;
 
     let (object_id, _binding) = resolve(&db, &namespace_id, &target)?;
 

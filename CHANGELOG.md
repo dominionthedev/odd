@@ -6,8 +6,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
-- `init` — bind a workspace directory to a store, defaulting the store's
-  name to a slug of the containing directory instead of a raw UUID.
+- `init` — make a directory a project, named after the directory unless
+  `--ns` says otherwise.
 - `remember` — capture a single file into the store as a content-addressed
   blob, bound to a name in a namespace. Path-specific metadata (original
   path, mode, mtime) is recorded on the binding, not the object.
@@ -31,8 +31,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `cargo test` on every push.
 
 ### Changed
-- `init` refuses to join an existing store it only matched by directory
-  name; pass `--store <name>` to attach on purpose.
+- There is now one store, with each project a namespace inside it, instead
+  of a store per project. Stores and workspaces from before this are not
+  read: delete the old `.odd` and run `odd init` again.
+- `init` refuses a project name that is already taken; pass `--ns <name>` to
+  rejoin that project on purpose.
 
 ### Fixed
 - `remember` records absolute original paths, so `resurrect` works from any
@@ -40,7 +43,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   remember those files again to update them.
 - `remember -r` skips symlinks instead of following them, leaves `.odd` out,
   and refuses names that are not valid UTF-8 instead of merging them.
+- The store is readable by its owner only.
 - `resurrect` restores the recorded file mode.
 - Storing content that already exists no longer resets its created time.
-- Store names, tree entry names and binding names that would escape their
+- Project names, tree entry names and binding names that would escape their
   directory or could never be looked up are refused.

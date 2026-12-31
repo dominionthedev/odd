@@ -6,8 +6,6 @@ use crate::names::check_entry_name;
 use crate::resolve::resolve;
 use crate::storage::{BlobStore, Db, Workspace};
 
-const DEFAULT_NAMESPACE: &str = "manual:default";
-
 pub fn run(
     target: String,
     dest: Option<PathBuf>,
@@ -17,7 +15,7 @@ pub fn run(
     let ws = Workspace::find(None)?;
     let db = Db::open(&ws.store.db_path())?;
     let blobs = BlobStore::new(ws.store.objects_dir());
-    let namespace_id = namespace.unwrap_or_else(|| DEFAULT_NAMESPACE.to_string());
+    let namespace_id = ws.namespace_or(namespace)?;
 
     // Default destination comes from the *binding*, per OPERATIONS.md §1 —
     // never from the object, since a deduped object may be reachable from
