@@ -26,6 +26,11 @@ impl Env {
         self.project.path().join(rel)
     }
 
+    /// Where the store lives when ODD_HOME isn't set.
+    pub fn odd_home(&self) -> PathBuf {
+        self.home.path().join(".local/share/odd")
+    }
+
     pub fn write(&self, rel: &str, bytes: &[u8]) {
         let p = self.path(rel);
         if let Some(parent) = p.parent() {
@@ -44,6 +49,7 @@ impl Env {
             .args(args)
             .current_dir(self.path(rel))
             .env("HOME", self.home.path())
+            .env_remove("ODD_HOME")
             .output()
             .unwrap()
     }

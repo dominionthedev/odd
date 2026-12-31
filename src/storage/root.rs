@@ -31,6 +31,17 @@ fn slugify(s: &str) -> String {
     out.trim_matches('-').to_string()
 }
 
+/// Owner-only: blobs carry none of the permissions their originals had, so
+/// a private key would otherwise be readable by anyone who can reach it.
+fn create_private_dir(path: &Path) -> Result<()> {
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder
+        .create(path)
+        .with_context(|| format!("create {}", path.display()))
+}
+
 pub struct Store {
     pub id: String,
     pub path: PathBuf,
@@ -83,7 +94,8 @@ impl Store {
             }
             return Self::open(&id);
         }
-        fs::create_dir_all(path.join("objects")).context("create store objects/")?;
+        fs::create_dir_all(&path).context("create store")?;
+        create_private_dir(&path.join("objects"))?;
         Ok(Self { id, path })
     }
 

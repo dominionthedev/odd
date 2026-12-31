@@ -21,8 +21,22 @@ pub struct Binding {
     pub mtime: Option<i64>,
 }
 
+/// Names and paths can be as sensitive as contents. Created up front
+/// because sqlite would use the umask; its journals copy this file's mode.
+fn create_private_file(path: &Path) -> Result<()> {
+    let mut options = std::fs::OpenOptions::new();
+    options.append(true).create(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options
+        .open(path)
+        .map(drop)
+        .with_context(|| format!("create {}", path.display()))
+}
+
 impl Db {
     pub fn open(path: &Path) -> Result<Self> {
+        create_private_file(path)?;
         let conn = Connection::open(path).context("open sqlite db")?;
         conn.execute_batch(
             "
