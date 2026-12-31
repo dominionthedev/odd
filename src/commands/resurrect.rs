@@ -21,7 +21,11 @@ pub fn run(
     // never from the object, since a deduped object may be reachable from
     // several bindings with different original paths.
     let (object_id, binding) = resolve(&db, &namespace_id, &target)?;
-    let name = binding.as_ref().map(|b| b.name.clone());
+    // The binding may belong to another project; so do its children's.
+    let (namespace_id, name) = match &binding {
+        Some(b) => (b.namespace_id.clone(), Some(b.name.clone())),
+        None => (namespace_id, None),
+    };
     let default_dest = binding.and_then(|b| b.original_path).map(PathBuf::from);
 
     let dest = dest

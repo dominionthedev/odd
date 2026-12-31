@@ -18,13 +18,17 @@ pub fn run(
     as_name: Option<String>,
     namespace: Option<String>,
 ) -> Result<()> {
+    let named = as_name.is_some();
     let target_name = as_name.unwrap_or_else(|| composed_name.clone());
     check_binding_name(&target_name).context("choose a name for the result with --as")?;
     let ws = Workspace::find(None)?;
     let db = Db::open(&ws.store.db_path())?;
     let namespace_id = ws.namespace_or(namespace)?;
 
-    let (base_id, _) = resolve(&db, &namespace_id, &composed_name)?;
+    let (base_id, binding) = resolve(&db, &namespace_id, &composed_name)?;
+    if !named && binding.is_some_and(|b| b.namespace_id != namespace_id) {
+        bail!("{composed_name} belongs to another project; choose a name for the result with --as");
+    }
     let base_obj = db
         .get_object(&base_id)?
         .ok_or_else(|| anyhow!("object referenced but missing: {}", base_id.as_str()))?;

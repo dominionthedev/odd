@@ -24,6 +24,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `derive` — edit a tree's shape with `--drop`, `--rename`, `--replace`.
 - `splice` — bind a nested entry of a tree to a name of its own.
 - `project` — keep only the named top-level entries of a tree.
+- `project:name` refers to something another project remembered.
 - Content-addressed `Object` model (`File`, `Directory`, `Composed` kinds) with
   structural-id tests covering dedup, non-collision, and directory
   entry-order independence.

@@ -25,6 +25,9 @@ odd splice <src> <path> --as <name>    # pull a nested entry out as its own
 odd project <src> --include a,b ...    # keep only the named entries
 ```
 
+A name from another project is written `project:name`, so
+`odd graft kit config=web:config` builds on what `web` remembered.
+
 Everything from `graft` down builds new objects in the store and never
 touches your files; sources are never modified. The operation log, the
 watcher-driven commands (`haunt`/`mirror`/`shadow`), `fossil`, `snapshot`

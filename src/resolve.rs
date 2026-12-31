@@ -9,12 +9,21 @@ use crate::storage::{Binding, Db};
 /// Returns the binding too when resolution went through a name, since
 /// some callers (resurrect) need the binding's own recorded facts, not
 /// just the id it points at.
+///
+/// A name is looked up in `namespace_id` first. Only if it isn't there does
+/// `project:name` mean another project's binding, so a file that happens to
+/// have a colon in its name is never shadowed.
 pub fn resolve(db: &Db, namespace_id: &str, target: &str) -> Result<(ObjectId, Option<Binding>)> {
     if ObjectId::looks_like_id(target) {
         Ok((ObjectId(target.to_string()), None))
     } else if let Some(binding) = db.lookup_binding(namespace_id, target)? {
         let id = binding.object_id.clone();
         Ok((id, Some(binding)))
+    } else if let Some((other, name)) = target.split_once(':') {
+        let binding = db
+            .lookup_binding(other, name)?
+            .ok_or_else(|| anyhow!("not remembered in {namespace_id} or {other}: {target}"))?;
+        Ok((binding.object_id.clone(), Some(binding)))
     } else {
         bail!("not remembered in {namespace_id}: {target}")
     }
