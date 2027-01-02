@@ -27,3 +27,11 @@ pub fn check_binding_name(name: &str) -> Result<()> {
     }
     Ok(())
 }
+
+/// Namespaces appear on their own in locators, which are read back trimmed.
+pub fn check_namespace(name: &str) -> Result<()> {
+    if name.is_empty() || name.trim() != name || name.contains([':', '/']) {
+        bail!("invalid namespace '{name}': it can't be empty, padded, or contain ':' or '/'");
+    }
+    Ok(())
+}

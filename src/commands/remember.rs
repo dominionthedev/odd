@@ -7,8 +7,6 @@ use crate::model::{Object, ObjectId};
 use crate::names::check_binding_name;
 use crate::storage::{Binding, BlobStore, Db, Workspace};
 
-const DEFAULT_NAMESPACE: &str = "manual:default";
-
 pub fn run(
     path: PathBuf,
     as_name: Option<String>,
@@ -18,7 +16,7 @@ pub fn run(
     let ws = Workspace::find(None)?;
     let db = Db::open(&ws.store.db_path())?;
     let blobs = BlobStore::new(ws.store.objects_dir());
-    let namespace_id = namespace.unwrap_or_else(|| DEFAULT_NAMESPACE.to_string());
+    let namespace_id = ws.namespace_or(namespace)?;
 
     if !path.is_dir() && !path.is_file() {
         bail!("not a file or directory: {}", path.display());

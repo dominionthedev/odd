@@ -4,7 +4,8 @@ A weird way to deal with the filesystem.
 
 Odd is a content-addressed object store for anything you `remember` — files
 and directories — kept in a durable store outside your project, so
-deleting the project never destroys what you captured. It is not a file
+deleting the project never destroys what you captured. There is one store,
+and each project is a namespace inside it. It is not a file
 explorer, not a VFS, and not trying to replace Git.
 
 ## Status
@@ -12,7 +13,7 @@ explorer, not a VFS, and not trying to replace Git.
 Early. What exists today:
 
 ```
-odd init [--store <name>]              # new store, or attach to a named one
+odd init [--ns <name>]                 # make this directory a project
 odd remember <path> [-r] [--as <name>] # capture a file, or a directory with -r
 odd show <name|id>                     # inspect a remembered object
 odd resurrect <name|id> [--dest <p>]   # materialize it back to disk
@@ -23,6 +24,9 @@ odd derive <src> --as <name> ...       # --drop / --rename / --replace
 odd splice <src> <path> --as <name>    # pull a nested entry out as its own
 odd project <src> --include a,b ...    # keep only the named entries
 ```
+
+A name from another project is written `project:name`, so
+`odd graft kit config=web:config` builds on what `web` remembered.
 
 Everything from `graft` down builds new objects in the store and never
 touches your files; sources are never modified. The operation log, the

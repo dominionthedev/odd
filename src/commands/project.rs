@@ -6,8 +6,6 @@ use crate::names::check_binding_name;
 use crate::resolve::{load_tree, resolve};
 use crate::storage::{Binding, Db, Workspace};
 
-const DEFAULT_NAMESPACE: &str = "manual:default";
-
 /// Keeps only the named top-level entries of a tree, same names and same
 /// children, as a new Composed object. It's an allowlist: `derive --drop`
 /// says what to remove, this says what to keep. Reaching below the top
@@ -24,7 +22,7 @@ pub fn run(
     check_binding_name(&as_name)?;
     let ws = Workspace::find(None)?;
     let db = Db::open(&ws.store.db_path())?;
-    let namespace_id = namespace.unwrap_or_else(|| DEFAULT_NAMESPACE.to_string());
+    let namespace_id = ws.namespace_or(namespace)?;
 
     let (source_id, _) = resolve(&db, &namespace_id, &source)?;
     let all = load_tree(&db, &source_id, &source)?;

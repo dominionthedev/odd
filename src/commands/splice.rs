@@ -4,8 +4,6 @@ use crate::names::check_binding_name;
 use crate::resolve::{load_tree, resolve};
 use crate::storage::{Binding, Db, Workspace};
 
-const DEFAULT_NAMESPACE: &str = "manual:default";
-
 /// Pulls a nested entry out of a tree as its own named object. Nothing
 /// new is built: a child already is a content-addressed object, so the
 /// new name simply points at it. That's also why the result has the same
@@ -24,7 +22,7 @@ pub fn run(
     check_binding_name(&as_name)?;
     let ws = Workspace::find(None)?;
     let db = Db::open(&ws.store.db_path())?;
-    let namespace_id = namespace.unwrap_or_else(|| DEFAULT_NAMESPACE.to_string());
+    let namespace_id = ws.namespace_or(namespace)?;
 
     let (mut current_id, _) = resolve(&db, &namespace_id, &source)?;
     let mut walked = source.clone();
